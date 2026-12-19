@@ -1,5 +1,6 @@
 package cz.honzasik.hontun.bot.squad;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import meteordevelopment.meteorclient.MeteorClient;
 import meteordevelopment.meteorclient.events.game.GameLeftEvent;
 import meteordevelopment.meteorclient.events.meteor.KeyInputEvent;
@@ -19,7 +20,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
 
-import org.lwjgl.glfw.GLFW;
 
 /**
  * Takes over a bot like a real player: the camera becomes the bot's own entity, the keyboard and mouse drive the bot,
@@ -30,7 +30,7 @@ final class PovCam {
 
     private static final Color WHITE = new Color(255, 255, 255, 255);
     private static final Color GOLD = new Color(255, 200, 60, 255);
-    private static final int EXIT = GLFW.GLFW_KEY_BACKSPACE;
+    private static final int EXIT = InputConstants.KEY_BACKSPACE;
 
     private boolean subscribed;
     private int bot = -1;
@@ -183,27 +183,25 @@ final class PovCam {
         boolean down = event.action != KeyAction.Release;
         Manual m = sb.manual;
         switch (key) {
-            case GLFW.GLFW_KEY_W -> m.fwd = down;
-            case GLFW.GLFW_KEY_S -> m.back = down;
-            case GLFW.GLFW_KEY_A -> m.left = down;
-            case GLFW.GLFW_KEY_D -> m.right = down;
-            case GLFW.GLFW_KEY_SPACE -> m.jump = down;
-            case GLFW.GLFW_KEY_LEFT_SHIFT -> m.sneak = down;
-            case GLFW.GLFW_KEY_LEFT_CONTROL -> m.sprint = down;
-            case GLFW.GLFW_KEY_F -> {
+            case InputConstants.KEY_W -> m.fwd = down;
+            case InputConstants.KEY_S -> m.back = down;
+            case InputConstants.KEY_A -> m.left = down;
+            case InputConstants.KEY_D -> m.right = down;
+            case InputConstants.KEY_SPACE -> m.jump = down;
+            case InputConstants.KEY_LSHIFT -> m.sneak = down;
+            case InputConstants.KEY_LCONTROL -> m.sprint = down;
+            case InputConstants.KEY_F -> {
                 if (event.action == KeyAction.Press) m.swap.set(true);
             }
-            case GLFW.GLFW_KEY_Q -> {
+            case InputConstants.KEY_Q -> {
                 if (event.action == KeyAction.Press) m.drop.set(true);
             }
             case EXIT -> {
                 if (event.action == KeyAction.Press) stop();
             }
             default -> {
-                if (key >= GLFW.GLFW_KEY_1 && key <= GLFW.GLFW_KEY_9) {
-                    if (event.action == KeyAction.Press) m.slot.set(key - GLFW.GLFW_KEY_1);
-                } else if (key != GLFW.GLFW_KEY_ESCAPE && key != GLFW.GLFW_KEY_T && key != GLFW.GLFW_KEY_SLASH && key != GLFW.GLFW_KEY_ENTER) {
-                    return;
+                if (key >= InputConstants.KEY_1 && key <= InputConstants.KEY_9) {
+                    if (event.action == KeyAction.Press) m.slot.set(key - InputConstants.KEY_1);
                 } else {
                     return;
                 }
