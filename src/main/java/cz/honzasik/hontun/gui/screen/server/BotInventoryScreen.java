@@ -2,8 +2,8 @@ package cz.honzasik.hontun.gui.screen.server;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import cz.honzasik.hontun.bot.squad.Squad;
+import cz.honzasik.hontun.bot.squad.SquadCompat;
 import meteordevelopment.meteorclient.gui.GuiTheme;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
@@ -63,8 +63,7 @@ public class BotInventoryScreen extends Screen {
     }
 
     private static boolean down(int key) {
-        Minecraft mc = Minecraft.getInstance();
-        return InputConstants.isKeyDown(mc.getWindow(), key);
+        return SquadCompat.key(key);
     }
 
     private static boolean shift() {
