@@ -1,5 +1,8 @@
 package cz.honzasik.hontun.bot.squad;
 
+import net.minecraft.network.protocol.Packet;
+
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -12,6 +15,7 @@ final class Manual {
     final AtomicInteger slot = new AtomicInteger(-1);
     final AtomicBoolean swap = new AtomicBoolean();
     final AtomicBoolean drop = new AtomicBoolean();
+    final ConcurrentLinkedQueue<Packet<?>> extra = new ConcurrentLinkedQueue<>();
 
     void clear() {
         fwd = back = left = right = jump = sneak = sprint = attack = use = false;

@@ -23,6 +23,8 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.CommonComponents;
+import meteordevelopment.meteorclient.gui.GuiThemes;
+import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Util;
 
@@ -975,11 +977,12 @@ public final class BotSettingsScreen extends HontunScreen {
     }
 
     private Doc.Line memberRow(Doc d, int w, Squad.View v) {
-        Component afkLabel = Paint.c("AFK"), logLabel = Paint.c("Log"), povLabel = Paint.c("POV");
+        Component afkLabel = Paint.c("AFK"), logLabel = Paint.c("Log"), povLabel = Paint.c("POV"), invLabel = Paint.c("Inv");
         int cw = Paint.checkW(), lgap = ServerPages.t6(6, 5, 5, 5, 5, 6), rgap = ServerPages.t6(12, 12, 12, 12, 12, 18);
         int lx = w - Paint.w(Paint.c("Leave")), cx = lx - rgap - cw, ax = cx - lgap - Paint.w(afkLabel);
         int gx = ax - lgap - Paint.w(logLabel);
-        int px = gx - lgap - Paint.w(povLabel);
+        int ix = gx - lgap - Paint.w(invLabel);
+        int px = ix - lgap - Paint.w(povLabel);
         int sx = cw + ServerPages.t6(8, 8, 8, 8, 8, 10);
         int lw = Math.max(40, px - 14 - sx);
         int bot = v.id();
@@ -994,6 +997,7 @@ public final class BotSettingsScreen extends HontunScreen {
         String status = v.status();
         if (status != null && !status.isBlank()) l.add(new Doc.Span(sx, Paint.sm(status), Paint.dim(), Doc.TEXT).max(lw).dy(descDy()));
         l.ruleTop = ServerPages.rowRules();
+        l.add(new Doc.Span(ix, invLabel, Paint.sub(), Doc.TEXT).on(() -> inventory(bot)));
         l.add(new Doc.Span(px, povLabel, Squad.povBot() == bot ? Paint.acc() : Paint.sub(), Doc.TEXT).on(() -> pov(bot)));
         l.add(new Doc.Span(gx, logLabel, consoleBot == bot ? Paint.acc() : Paint.sub(), Doc.TEXT).on(() -> openBotLog(bot)));
         l.add(new Doc.Span(ax, afkLabel, Paint.sub(), Doc.TEXT).on(() -> toggleAfk(bot, !afk)));
@@ -1002,6 +1006,10 @@ public final class BotSettingsScreen extends HontunScreen {
         l.act = () -> togglePick(bot);
         d.add(l);
         return l;
+    }
+
+    private void inventory(int bot) {
+        Minecraft.getInstance().gui.setScreen(new BotInventoryScreen(GuiThemes.get(), bot));
     }
 
     private void pov(int bot) {

@@ -78,7 +78,7 @@ final class PovCam {
         sb.manual.pitch = pitch;
         sb.manual.on = true;
         mc.setCameraEntity(e);
-        SquadEngine.say(Component.literal("POV " + sb.name + ": WASD move, mouse look, left click hit or break, right click place or eat, 1-9 hotbar, F offhand, Q drop, Backspace exit"));
+        SquadEngine.say(Component.literal("POV " + sb.name + ": WASD move, mouse look, left click hit or break, right click place or eat, 1-9 hotbar, E inventory, F offhand, Q drop, Backspace exit"));
     }
 
     void stop() {
@@ -195,6 +195,12 @@ final class PovCam {
             }
             case InputConstants.KEY_Q -> {
                 if (event.action == KeyAction.Press) m.drop.set(true);
+            }
+            case InputConstants.KEY_E -> {
+                if (event.action == KeyAction.Press) {
+                    m.clear();
+                    mc.gui.setScreen(new cz.honzasik.hontun.gui.screen.server.BotInventoryScreen(meteordevelopment.meteorclient.gui.GuiThemes.get(), bot));
+                }
             }
             case EXIT -> {
                 if (event.action == KeyAction.Press) stop();

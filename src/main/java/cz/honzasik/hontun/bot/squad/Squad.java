@@ -139,6 +139,26 @@ public final class Squad {
         return SquadEngine.INSTANCE.players();
     }
 
+    public static List<net.minecraft.world.item.ItemStack> inventory(int id) {
+        SquadBot sb = SquadEngine.INSTANCE.find(id);
+        List<net.minecraft.world.item.ItemStack> out = new ArrayList<>(46);
+        for (int i = 0; i < 46; i++) out.add(sb == null ? net.minecraft.world.item.ItemStack.EMPTY : sb.inv.get(i));
+        return out;
+    }
+
+    public static int heldSlot(int id) {
+        SquadBot sb = SquadEngine.INSTANCE.find(id);
+        return sb == null ? 0 : sb.held;
+    }
+
+    /** Sends a container click for the bot's own inventory (container 0), like a real player clicking a slot. */
+    public static void click(int id, int slot, int button, net.minecraft.world.inventory.ClickType type) {
+        SquadBot sb = SquadEngine.INSTANCE.find(id);
+        if (sb == null) return;
+        sb.manual.extra.add(new net.minecraft.network.protocol.game.ServerboundContainerClickPacket(0, sb.stateId, (short) slot, (byte) button, type,
+            new it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap<>(), net.minecraft.network.HashedStack.EMPTY));
+    }
+
     public static int povBot() {
         return PovCam.INSTANCE.bot();
     }

@@ -215,6 +215,7 @@ final class Pilot {
         } else {
             decide(f, level, slot);
         }
+        for (Packet<?> x = sb.manual.extra.poll(); x != null; x = sb.manual.extra.poll()) out.add(x);
         if (look) aim.turn(body, lookYaw, lookPitch, turn, rnd);
         if (goal) steer(f);
         if (body.inWater && !sb.manual.on && (goal || body.eyeInWater)) kJump = true;
