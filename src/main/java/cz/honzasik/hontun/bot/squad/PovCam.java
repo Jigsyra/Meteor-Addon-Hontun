@@ -2,7 +2,7 @@ package cz.honzasik.hontun.bot.squad;
 
 import meteordevelopment.meteorclient.MeteorClient;
 import meteordevelopment.meteorclient.events.game.GameLeftEvent;
-import meteordevelopment.meteorclient.events.meteor.KeyEvent;
+import meteordevelopment.meteorclient.events.meteor.KeyInputEvent;
 import meteordevelopment.meteorclient.events.meteor.MouseClickEvent;
 import meteordevelopment.meteorclient.events.meteor.MouseScrollEvent;
 import meteordevelopment.meteorclient.events.render.Render2DEvent;
@@ -175,7 +175,7 @@ final class PovCam {
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
-    private void onKey(KeyEvent event) {
+    private void onKey(KeyInputEvent event) {
         SquadBot sb = SquadEngine.INSTANCE.find(bot);
         Minecraft mc = Minecraft.getInstance();
         if (sb == null || mc.gui.screen() != null) return;
@@ -237,7 +237,7 @@ final class PovCam {
         if (sb == null) return;
         TextRenderer t = TextRenderer.get();
         double x = event.screenWidth / 2.0 - 150.0, y = event.screenHeight - 78.0;
-        t.begin(1.0, false, true);
+        t.begin(event.graphics, 1.0);
         t.render("POV " + sb.name + "   Backspace to exit", x, y - 14.0, GOLD, true);
         StringBuilder line = new StringBuilder();
         for (int i = 0; i < 9; i++) {
