@@ -10,6 +10,10 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        mc: ['26.2', '26.3']
 
     steps:
       - name: Checkout repository
@@ -32,11 +36,11 @@ jobs:
       - name: Build
         run: |
           chmod +x ./gradlew
-          ./gradlew build --stacktrace
+          ./gradlew build --stacktrace -Pminecraft_version=${{ matrix.mc }}
 
       - name: Upload jar
         uses: actions/upload-artifact@v6
         with:
-          name: hontun-jar
+          name: hontun-jar-${{ matrix.mc }}
           path: build/libs/*.jar
           if-no-files-found: error
