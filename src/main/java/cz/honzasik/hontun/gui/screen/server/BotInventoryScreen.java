@@ -6,7 +6,7 @@ import meteordevelopment.meteorclient.gui.WindowScreen;
 import meteordevelopment.meteorclient.gui.widgets.containers.WHorizontalList;
 import meteordevelopment.meteorclient.gui.widgets.containers.WTable;
 import meteordevelopment.meteorclient.gui.widgets.pressable.WButton;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.List;
@@ -41,17 +41,17 @@ public class BotInventoryScreen extends WindowScreen {
             for (int i = 0; i < 9; i++) {
                 int hot = i;
                 WButton b = swap.add(theme.button("To " + (i + 1))).widget();
-                b.action = () -> act(selected, hot, ClickType.SWAP);
+                b.action = () -> act(selected, hot, ContainerInput.SWAP);
             }
             WHorizontalList more = add(theme.horizontalList()).expandX().widget();
             WButton off = more.add(theme.button("To offhand")).widget();
-            off.action = () -> act(selected, 40, ClickType.SWAP);
+            off.action = () -> act(selected, 40, ContainerInput.SWAP);
             WButton quick = more.add(theme.button("Quick move")).widget();
-            quick.action = () -> act(selected, 0, ClickType.QUICK_MOVE);
+            quick.action = () -> act(selected, 0, ContainerInput.QUICK_MOVE);
             WButton drop = more.add(theme.button("Drop one")).widget();
-            drop.action = () -> act(selected, 0, ClickType.THROW);
+            drop.action = () -> act(selected, 0, ContainerInput.THROW);
             WButton all = more.add(theme.button("Drop stack")).widget();
-            all.action = () -> act(selected, 1, ClickType.THROW);
+            all.action = () -> act(selected, 1, ContainerInput.THROW);
         }
     }
 
@@ -76,7 +76,7 @@ public class BotInventoryScreen extends WindowScreen {
         if (col != 0) t.row();
     }
 
-    private void act(int slot, int button, ClickType type) {
+    private void act(int slot, int button, ContainerInput type) {
         Squad.click(bot, slot, button, type);
         age = -4;
     }

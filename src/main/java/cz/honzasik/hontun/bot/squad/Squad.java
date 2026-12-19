@@ -152,7 +152,7 @@ public final class Squad {
     }
 
     /** Sends a container click for the bot's own inventory (container 0), like a real player clicking a slot. */
-    public static void click(int id, int slot, int button, net.minecraft.world.inventory.ClickType type) {
+    public static void click(int id, int slot, int button, net.minecraft.world.inventory.ContainerInput type) {
         SquadBot sb = SquadEngine.INSTANCE.find(id);
         if (sb == null) return;
         sb.manual.extra.add(new net.minecraft.network.protocol.game.ServerboundContainerClickPacket(0, sb.stateId, (short) slot, (byte) button, type,
