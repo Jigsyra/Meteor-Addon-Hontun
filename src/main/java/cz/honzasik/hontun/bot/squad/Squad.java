@@ -146,6 +146,11 @@ public final class Squad {
         return out;
     }
 
+    public static net.minecraft.world.item.ItemStack cursor(int id) {
+        SquadBot sb = SquadEngine.INSTANCE.find(id);
+        return sb == null ? net.minecraft.world.item.ItemStack.EMPTY : sb.cursor;
+    }
+
     public static int heldSlot(int id) {
         SquadBot sb = SquadEngine.INSTANCE.find(id);
         return sb == null ? 0 : sb.held;

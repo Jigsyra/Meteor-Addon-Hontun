@@ -105,6 +105,7 @@ final class SquadBot implements BotObserver, BotMovement, AuthHost {
     volatile int held;
     final Manual manual = new Manual();
     volatile int stateId;
+    volatile ItemStack cursor = ItemStack.EMPTY;
     final AtomicReferenceArray<ItemStack> inv = new AtomicReferenceArray<>(46);
     volatile Attrs attrs = Attrs.DEFAULT;
     volatile int jumpBoost = -1;
@@ -258,6 +259,7 @@ final class SquadBot implements BotObserver, BotMovement, AuthHost {
             case ClientboundContainerSetContentPacket p -> {
                 if (p.containerId() == 0) {
                     stateId = p.stateId();
+                    cursor = p.carriedItem();
                     List<ItemStack> items = p.items();
                     for (int i = 0; i < 46 && i < items.size(); i++) inv.set(i, items.get(i));
                     for (int i = 0; i < 9; i++) {
@@ -269,6 +271,7 @@ final class SquadBot implements BotObserver, BotMovement, AuthHost {
             case ClientboundContainerSetSlotPacket p -> {
                 int s = p.getSlot();
                 if (p.getContainerId() == 0) stateId = p.getStateId();
+                if (p.getContainerId() == -1 && s == -1) cursor = p.getItem();
                 if (p.getContainerId() == 0 && s >= 0 && s < 46) inv.set(s, p.getItem());
                 if (p.getContainerId() == 0 && s >= 36 && s < 45) hotbar.set(s - 36, p.getItem());
             }

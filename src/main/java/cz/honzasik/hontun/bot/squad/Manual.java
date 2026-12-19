@@ -12,6 +12,7 @@ final class Manual {
     volatile boolean fwd, back, left, right, jump, sneak, sprint;
     volatile boolean attack, use;
     volatile float yaw, pitch;
+    volatile int target = -1;
     final AtomicInteger slot = new AtomicInteger(-1);
     final AtomicBoolean swap = new AtomicBoolean();
     final AtomicBoolean drop = new AtomicBoolean();
@@ -19,5 +20,6 @@ final class Manual {
 
     void clear() {
         fwd = back = left = right = jump = sneak = sprint = attack = use = false;
+        target = -1;
     }
 }

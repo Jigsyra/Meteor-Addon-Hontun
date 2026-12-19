@@ -40,6 +40,7 @@ final class PovCam {
     private float yaw, pitch;
     private float playerYaw, playerPitch;
     private int scroll;
+    private double px, py, pz, cx, cy, cz;
 
     private PovCam() {
     }
@@ -73,6 +74,9 @@ final class PovCam {
         yaw = b.yaw;
         pitch = b.pitch;
         haveMouse = false;
+        px = cx = b.x;
+        py = cy = b.y;
+        pz = cz = b.z;
         sb.manual.clear();
         sb.manual.yaw = yaw;
         sb.manual.pitch = pitch;
@@ -137,13 +141,15 @@ final class PovCam {
         mc.player.setXRot(playerPitch);
     }
 
-    private void camera(SquadBot sb) {
+    private void camera(SquadBot sb, double t) {
         AbstractClientPlayer e = sb.entity;
-        Body b = sb.pilot.body;
-        e.xo = b.x;
-        e.yo = b.y;
-        e.zo = b.z;
-        e.setPos(b.x, b.y, b.z);
+        double dx = cx - px, dy = cy - py, dz = cz - pz;
+        boolean jump = dx * dx + dy * dy + dz * dz > 64.0;
+        double x = jump ? cx : px + dx * t, y = jump ? cy : py + dy * t, z = jump ? cz : pz + dz * t;
+        e.xo = x;
+        e.yo = y;
+        e.zo = z;
+        e.setPos(x, y, z);
         e.setYRot(yaw);
         e.yRotO = yaw;
         e.setXRot(pitch);
@@ -159,8 +165,22 @@ final class PovCam {
         SquadBot sb = live();
         if (sb == null) return;
         Minecraft mc = Minecraft.getInstance();
+        Body body = sb.pilot.body;
+        px = cx;
+        py = cy;
+        pz = cz;
+        cx = body.x;
+        cy = body.y;
+        cz = body.z;
         if (mc.gui.screen() != null) sb.manual.clear();
         look(sb, mc);
+        if (mc.gui.screen() == null && mc.mouseHandler.isMouseGrabbed()) {
+            long h = mc.getWindow().handle();
+            sb.manual.attack = org.lwjgl.glfw.GLFW.glfwGetMouseButton(h, org.lwjgl.glfw.GLFW.GLFW_MOUSE_BUTTON_LEFT) == org.lwjgl.glfw.GLFW.GLFW_PRESS;
+            sb.manual.use = org.lwjgl.glfw.GLFW.glfwGetMouseButton(h, org.lwjgl.glfw.GLFW.GLFW_MOUSE_BUTTON_RIGHT) == org.lwjgl.glfw.GLFW.GLFW_PRESS;
+        }
+        net.minecraft.world.phys.HitResult hr = mc.hitResult;
+        sb.manual.target = mc.gui.screen() == null && hr instanceof net.minecraft.world.phys.EntityHitResult eh && eh.getEntity() != sb.entity ? eh.getEntity().getId() : -1;
         int s = scroll;
         scroll = 0;
         if (s != 0) sb.manual.slot.set(Math.floorMod(sb.held + s, 9));
@@ -171,7 +191,7 @@ final class PovCam {
         SquadBot sb = live();
         if (sb == null) return;
         look(sb, Minecraft.getInstance());
-        camera(sb);
+        camera(sb, event.tickDelta);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
@@ -221,10 +241,7 @@ final class PovCam {
         SquadBot sb = SquadEngine.INSTANCE.find(bot);
         Minecraft mc = Minecraft.getInstance();
         if (sb == null || mc.gui.screen() != null) return;
-        boolean down = event.action == KeyAction.Press;
-        if (event.button() == 0) sb.manual.attack = down;
-        else if (event.button() == 1) sb.manual.use = down;
-        else return;
+        if (event.button() != 0 && event.button() != 1) return;
         event.cancel();
     }
 

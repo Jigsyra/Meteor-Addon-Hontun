@@ -222,7 +222,7 @@ final class Pilot {
         if (goal && sb.settings().bridge.get()) bridge(level, f);
         if ((kF || kB || kL || kR) && !sb.manual.on) guard(level, f);
         if (!kF || kB) kSprint = false;
-        boolean swim = (goal || sb.manual.on) && kF && body.eyeInWater && sb.settings().swim.get();
+        boolean swim = (goal || sb.manual.on) && kF && (body.eyeInWater || body.swimming && body.inWater) && sb.settings().swim.get();
         if (swim) kSprint = true;
         if (body.inWater && !swim) {
             kSprint = false;
@@ -856,6 +856,11 @@ final class Pilot {
                 best = d;
                 target = e;
             }
+        }
+        int seen = m.target;
+        if (seen >= 0) {
+            Entity c = level.getEntity(seen);
+            if (c != null && c != sb.entity && c.isAlive() && Aim.distance(ex, ey, ez, c.getBoundingBox()) <= entityReach + 0.2) target = c;
         }
         if (m.attack) {
             if (target != null) {
