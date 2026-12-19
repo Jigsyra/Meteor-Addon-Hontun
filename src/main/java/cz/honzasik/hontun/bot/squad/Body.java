@@ -36,6 +36,7 @@ final class Body {
     boolean minorHorizontalCollision;
     boolean verticalCollision;
     boolean sprinting;
+    boolean swimming;
     boolean crouching;
     boolean jumping;
     boolean shift;
@@ -106,6 +107,7 @@ final class Body {
         boolean forwardImpulse = fwd && !back;
         if (!sprinting && sprintKey && forwardImpulse && sprintPossible() && !crouching) sprinting = true;
         if (sprinting && (!sprintPossible() || !forwardImpulse || horizontalCollision && !minorHorizontalCollision || crouching)) sprinting = false;
+        swimming = swimming ? sprinting && inWater : sprinting && eyeInWater;
         if (noJumpDelay > 0) noJumpDelay--;
         if (vx * vx + vz * vz < 9.0E-6) {
             vx = 0.0;
@@ -244,6 +246,10 @@ final class Body {
             s += (speedNow() - s) * walker;
         }
         moveRelative(s, in);
+        if (swimming) {
+            double look = -Math.sin(Math.toRadians(pitch));
+            if (look <= 0.0 || jumping) vy += (look - vy) * (look < -0.2 ? 0.085 : 0.06);
+        }
         move(level);
         if (horizontalCollision && climbable(level)) vy = 0.2;
         vx *= slow;

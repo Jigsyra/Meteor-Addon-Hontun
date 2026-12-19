@@ -14,17 +14,25 @@ import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerInputPacket;
 import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
+import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Input;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.EntityBlock;
+import net.minecraft.world.level.block.FallingBlock;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
@@ -116,6 +124,10 @@ final class Pilot {
     private double landY;
     private double floorMin = -64.0;
     private int lapse;
+    private int placeSeq;
+    private int placeTick = -1000;
+    private boolean pillarOn;
+    private int pillarBase;
 
     Pilot(SquadBot sb) {
         this.sb = sb;
@@ -198,9 +210,12 @@ final class Pilot {
         if (look) aim.turn(body, lookYaw, lookPitch, turn, rnd);
         if (goal) steer(f);
         if (body.inWater && (goal || body.eyeInWater)) kJump = true;
+        if (goal && sb.settings().bridge.get()) bridge(level, f);
         if (kF || kB || kL || kR) guard(level, f);
         if (!kF || kB) kSprint = false;
-        if (body.inWater) {
+        boolean swim = goal && kF && body.eyeInWater && sb.settings().swim.get();
+        if (swim) kSprint = true;
+        if (body.inWater && !swim) {
             kSprint = false;
             body.sprinting = false;
         }
@@ -546,7 +561,7 @@ final class Pilot {
         if (dist > 2.0) {
             look = true;
             lookYaw = Aim.yaw(tx - body.x, tz - body.z);
-            lookPitch = 8.0f;
+            lookPitch = swimPitch(f, dist);
             turn = 22.0f;
         } else {
             lookAt(f.lx - body.x, f.leaderEye - (body.y + body.eyeHeight()), f.lz - body.z, 10.0f);
@@ -715,6 +730,90 @@ final class Pilot {
             if (solid(level, bx, by - i, bz) || water(level, bx, by - i, bz)) return;
         }
         halt();
+    }
+
+    private float swimPitch(SquadEngine.Frame f, double dist) {
+        if (!body.inWater || !sb.settings().swim.get() || f.leader == null) return 8.0f;
+        double deg = Math.toDegrees(Math.atan2(f.ly - body.y, Math.max(dist, 1.0)));
+        return (float) Mth.clamp(-deg, -50.0, 50.0);
+    }
+
+    private static boolean placeable(ItemStack s) {
+        if (s.isEmpty() || !(s.getItem() instanceof BlockItem bi)) return false;
+        Block b = bi.getBlock();
+        return !(b instanceof FallingBlock) && !(b instanceof EntityBlock)
+            && b.defaultBlockState().isCollisionShapeFullBlock(EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
+    }
+
+    private int blockSlot() {
+        if (placeable(sb.heldItem())) return sb.held;
+        for (int i = 0; i < 9; i++) if (placeable(sb.slotItem(i))) return i;
+        return -1;
+    }
+
+    private void place(BlockPos on, Direction face, SquadEngine.Frame f) {
+        Vec3 hit = Vec3.atCenterOf(on).add(face.getStepX() * 0.5, face.getStepY() * 0.5, face.getStepZ() * 0.5);
+        out.add(new ServerboundUseItemOnPacket(InteractionHand.MAIN_HAND, new BlockHitResult(hit, face, on, false), ++placeSeq));
+        placeTick = f.tick;
+    }
+
+    private void bridge(Level level, SquadEngine.Frame f) {
+        boolean moving = kF || kB || kL || kR;
+        if (body.inWater || body.inLava || !moving && !pillarOn) return;
+        if (body.onGround && !moving) return;
+        float fw = (kF ? 1.0f : 0.0f) - (kB ? 1.0f : 0.0f), st = (kL ? 1.0f : 0.0f) - (kR ? 1.0f : 0.0f);
+        double r = body.yaw * (Math.PI / 180.0);
+        double mx = st * Math.cos(r) - fw * Math.sin(r), mz = fw * Math.cos(r) + st * Math.sin(r);
+        if (mx * mx + mz * mz < 1.0E-4 && !pillarOn) return;
+        Direction dir = Math.abs(mx) > Math.abs(mz) ? (mx > 0 ? Direction.EAST : Direction.WEST) : (mz > 0 ? Direction.SOUTH : Direction.NORTH);
+        int fx = Mth.floor(body.x), fz = Mth.floor(body.z), by = Mth.floor(body.y + 0.01);
+        int ax = fx + dir.getStepX(), az = fz + dir.getStepZ();
+        if (body.onGround) {
+            if (pillarOn && !(solid(level, ax, by, az) && solid(level, ax, by + 1, az))) pillarOn = false;
+            boolean wall = solid(level, ax, by, az) && solid(level, ax, by + 1, az)
+                && !solid(level, ax, by + 2, az) && !solid(level, ax, by + 3, az)
+                && !solid(level, fx, by + 2, fz) && !solid(level, fx, by + 3, fz);
+            if (wall && blockSlot() >= 0) {
+                pillarOn = true;
+                pillarBase = by;
+                kF = kB = kL = kR = kSprint = false;
+                kJump = true;
+                return;
+            }
+            boolean gap = !solid(level, ax, by - 1, az) && !solid(level, ax, by, az)
+                && (danger(level, ax, by - 1, az) || danger(level, ax, by - 2, az) || !solid(level, ax, by - 2, az))
+                && solid(level, fx, by - 1, fz);
+            boolean lava = danger(level, ax, by, az) && solid(level, ax, by - 1, az);
+            if (!gap && !lava) return;
+            int slot = blockSlot();
+            if (slot < 0) return;
+            kF = kB = kL = kR = kSprint = kJump = false;
+            aim.turn(body, dir.toYRot(), 78.0f, 45.0f, rnd);
+            if (slot != sb.held) {
+                select(slot, f);
+                return;
+            }
+            if (body.pitch < 60.0f || f.tick - placeTick < 4) return;
+            if (gap) place(new BlockPos(fx, by - 1, fz), dir, f);
+            else place(new BlockPos(ax, by - 1, az), Direction.UP, f);
+            return;
+        }
+        if (!pillarOn) return;
+        kF = kB = kL = kR = kSprint = false;
+        aim.turn(body, dir.toYRot(), 90.0f, 60.0f, rnd);
+        int slot = blockSlot();
+        if (slot < 0) {
+            pillarOn = false;
+            return;
+        }
+        if (slot != sb.held) {
+            select(slot, f);
+            return;
+        }
+        if (body.vy <= 0.1 && body.y >= pillarBase + 1.0 && body.pitch > 75.0f && f.tick - placeTick >= 3) {
+            place(new BlockPos(fx, pillarBase - 1, fz), Direction.UP, f);
+            pillarBase++;
+        }
     }
 
     private void halt() {

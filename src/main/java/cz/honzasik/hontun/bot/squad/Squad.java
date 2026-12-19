@@ -139,6 +139,14 @@ public final class Squad {
         return SquadEngine.INSTANCE.players();
     }
 
+    public static int povBot() {
+        return PovCam.INSTANCE.bot();
+    }
+
+    public static void pov(int id) {
+        PovCam.INSTANCE.toggle(id);
+    }
+
     public static boolean isBot(String name) {
         return SquadEngine.INSTANCE.isBot(name);
     }

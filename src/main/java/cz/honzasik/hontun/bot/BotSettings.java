@@ -383,6 +383,20 @@ public final class BotSettings {
         .onChanged(v -> changed())
         .build());
 
+    public final Setting<Boolean> swim = sgBots.add(new BoolSetting.Builder()
+        .name("swim")
+        .description("Bots swim through water toward the player they follow instead of bobbing at the surface.")
+        .defaultValue(true)
+        .onChanged(v -> changed())
+        .build());
+
+    public final Setting<Boolean> bridge = sgBots.add(new BoolSetting.Builder()
+        .name("bridge")
+        .description("While walking, bots place blocks from their hotbar to bridge holes and lava, and pillar up walls two or three blocks high. Needs a full block in the hotbar.")
+        .defaultValue(false)
+        .onChanged(v -> changed())
+        .build());
+
     public final Setting<Boolean> copyChat = sgBots.add(new BoolSetting.Builder()
         .name("copy-chat")
         .description("Bots send every chat message you send.")

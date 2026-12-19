@@ -729,6 +729,8 @@ public final class BotSettingsScreen extends HontunScreen {
         checkRow(d, w, "Copy actions", "Hit and mine like the player, works while the bots copy movement", s.copyActions,
                 mode == BotSettings.FollowMode.OFF);
         checkRow(d, w, "Hostile", "Go after whoever the player hits and whatever hurts them", s.hostile, false);
+        checkRow(d, w, "Swim", "Swim through water toward the player instead of bobbing at the surface", s.swim, false);
+        checkRow(d, w, "Bridge", "Place hotbar blocks over holes and lava and pillar up walls two or three blocks high", s.bridge, false);
         checkRow(d, w, "Copy chat", "Send every chat message you send", s.copyChat, false);
         checkRow(d, w, "Copy commands", "Run every command you run, except login commands", s.copyCommands, false);
         Doc.Line lastRow = targetRow(d, w);
@@ -973,12 +975,13 @@ public final class BotSettingsScreen extends HontunScreen {
     }
 
     private Doc.Line memberRow(Doc d, int w, Squad.View v) {
-        Component afkLabel = Paint.c("AFK"), logLabel = Paint.c("Log");
+        Component afkLabel = Paint.c("AFK"), logLabel = Paint.c("Log"), povLabel = Paint.c("POV");
         int cw = Paint.checkW(), lgap = ServerPages.t6(6, 5, 5, 5, 5, 6), rgap = ServerPages.t6(12, 12, 12, 12, 12, 18);
         int lx = w - Paint.w(Paint.c("Leave")), cx = lx - rgap - cw, ax = cx - lgap - Paint.w(afkLabel);
         int gx = ax - lgap - Paint.w(logLabel);
+        int px = gx - lgap - Paint.w(povLabel);
         int sx = cw + ServerPages.t6(8, 8, 8, 8, 8, 10);
-        int lw = Math.max(40, gx - 14 - sx);
+        int lw = Math.max(40, px - 14 - sx);
         int bot = v.id();
         boolean afk = v.afk();
         Doc.Line l = new Doc.Line(rowH());
@@ -987,10 +990,11 @@ public final class BotSettingsScreen extends HontunScreen {
         Doc.Span id = new Doc.Span(sx + 12, Paint.c("#" + bot), Paint.dim(), Doc.TEXT).dy(labelDy());
         l.add(id);
         int nx = sx + 12 + id.width() + 4;
-        l.add(new Doc.Span(nx, Paint.c(v.name()), v.ready() ? Paint.text() : Paint.dim(), Doc.TEXT).max(Math.max(20, gx - 14 - nx)).dy(labelDy()));
+        l.add(new Doc.Span(nx, Paint.c(v.name()), v.ready() ? Paint.text() : Paint.dim(), Doc.TEXT).max(Math.max(20, px - 14 - nx)).dy(labelDy()));
         String status = v.status();
         if (status != null && !status.isBlank()) l.add(new Doc.Span(sx, Paint.sm(status), Paint.dim(), Doc.TEXT).max(lw).dy(descDy()));
         l.ruleTop = ServerPages.rowRules();
+        l.add(new Doc.Span(px, povLabel, Squad.povBot() == bot ? Paint.acc() : Paint.sub(), Doc.TEXT).on(() -> pov(bot)));
         l.add(new Doc.Span(gx, logLabel, consoleBot == bot ? Paint.acc() : Paint.sub(), Doc.TEXT).on(() -> openBotLog(bot)));
         l.add(new Doc.Span(ax, afkLabel, Paint.sub(), Doc.TEXT).on(() -> toggleAfk(bot, !afk)));
         l.check(cx, "afk:" + bot, afk, false, () -> toggleAfk(bot, !afk));
@@ -998,6 +1002,11 @@ public final class BotSettingsScreen extends HontunScreen {
         l.act = () -> togglePick(bot);
         d.add(l);
         return l;
+    }
+
+    private void pov(int bot) {
+        Squad.pov(bot);
+        if (Squad.povBot() == bot) onClose();
     }
 
     private Doc.Line targetRow(Doc d, int w) {
