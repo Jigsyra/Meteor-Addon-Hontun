@@ -15,6 +15,7 @@ import net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerInputPacket;
 import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
+import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
@@ -50,7 +51,8 @@ final class Pilot {
         LOST("Waiting for the player"),
         FIGHT("Fighting"),
         MINE("Mining"),
-        AFK("AFK");
+        AFK("AFK"),
+        MANUAL("Controlled by you");
 
         final String label;
 
@@ -125,6 +127,7 @@ final class Pilot {
     private double floorMin = -64.0;
     private int lapse;
     private int placeSeq;
+    private boolean using;
     private int placeTick = -1000;
     private boolean pillarOn;
     private int pillarBase;
@@ -206,14 +209,19 @@ final class Pilot {
         goal = false;
         look = false;
         out.clear();
-        decide(f, level, slot);
+        if (sb.manual.on) {
+            drive(f, level);
+            state = State.MANUAL;
+        } else {
+            decide(f, level, slot);
+        }
         if (look) aim.turn(body, lookYaw, lookPitch, turn, rnd);
         if (goal) steer(f);
-        if (body.inWater && (goal || body.eyeInWater)) kJump = true;
+        if (body.inWater && !sb.manual.on && (goal || body.eyeInWater)) kJump = true;
         if (goal && sb.settings().bridge.get()) bridge(level, f);
-        if (kF || kB || kL || kR) guard(level, f);
+        if ((kF || kB || kL || kR) && !sb.manual.on) guard(level, f);
         if (!kF || kB) kSprint = false;
-        boolean swim = goal && kF && body.eyeInWater && sb.settings().swim.get();
+        boolean swim = (goal || sb.manual.on) && kF && body.eyeInWater && sb.settings().swim.get();
         if (swim) kSprint = true;
         if (body.inWater && !swim) {
             kSprint = false;
@@ -813,6 +821,112 @@ final class Pilot {
         if (body.vy <= 0.1 && body.y >= pillarBase + 1.0 && body.pitch > 75.0f && f.tick - placeTick >= 3) {
             place(new BlockPos(fx, pillarBase - 1, fz), Direction.UP, f);
             pillarBase++;
+        }
+    }
+
+    private void drive(SquadEngine.Frame f, Level level) {
+        Manual m = sb.manual;
+        kF = m.fwd;
+        kB = m.back;
+        kL = m.left;
+        kR = m.right;
+        kJump = m.jump;
+        kSneak = m.sneak;
+        kSprint = m.sprint && m.fwd;
+        body.yaw = m.yaw;
+        body.pitch = m.pitch;
+        int pick = m.slot.getAndSet(-1);
+        if (pick >= 0 && pick < 9) select(pick, f);
+        if (m.swap.getAndSet(false)) out.add(new ServerboundPlayerActionPacket(ServerboundPlayerActionPacket.Action.SWAP_ITEM_WITH_OFFHAND, BlockPos.ZERO, Direction.DOWN));
+        if (m.drop.getAndSet(false)) out.add(new ServerboundPlayerActionPacket(ServerboundPlayerActionPacket.Action.DROP_ITEM, BlockPos.ZERO, Direction.DOWN));
+        double ex = body.x, ey = body.y + body.eyeHeight(), ez = body.z;
+        Vec3 eye = new Vec3(ex, ey, ez);
+        Vec3 look = Vec3.directionFromRotation(body.pitch, body.yaw);
+        double blockReach = Math.min(sb.attrs.blockReach(), 4.5);
+        BlockHitResult block = level.clip(new ClipContext(eye, eye.add(look.scale(blockReach)), ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, CollisionContext.empty()));
+        boolean hitBlock = block.getType() == HitResult.Type.BLOCK;
+        double entityReach = Math.min(sb.attrs.entityReach(), 3.0);
+        Entity target = null;
+        double best = hitBlock ? eye.distanceTo(block.getLocation()) : Double.MAX_VALUE;
+        for (Entity e : level.getEntities(sb.entity, new AABB(eye, eye.add(look.scale(entityReach))).inflate(1.0), x -> x.isAlive() && !x.isSpectator() && x.isPickable())) {
+            AABB box = e.getBoundingBox();
+            double d = Aim.distance(ex, ey, ez, box);
+            if (d <= entityReach && d < best && Aim.ray(ex, ey, ez, body.yaw, body.pitch, box, entityReach)) {
+                best = d;
+                target = e;
+            }
+        }
+        if (m.attack) {
+            if (target != null) {
+                abortDig(level);
+                if (cooled(f)) {
+                    out.add(new ServerboundAttackPacket(target.getId()));
+                    out.add(SquadCompat.SWING);
+                    lastAttack = f.tick;
+                }
+            } else if (hitBlock) {
+                breakBlock(level, block);
+            } else {
+                abortDig(level);
+                if (f.tick - lastAttack >= 6) {
+                    out.add(SquadCompat.SWING);
+                    lastAttack = f.tick;
+                }
+            }
+        } else {
+            abortDig(level);
+        }
+        ItemStack held = sb.heldItem();
+        if (m.use) {
+            if (held.getItem() instanceof BlockItem || held.isEmpty()) {
+                if (hitBlock && f.tick - placeTick >= 4) {
+                    out.add(new ServerboundUseItemOnPacket(InteractionHand.MAIN_HAND, block, ++placeSeq));
+                    out.add(SquadCompat.SWING);
+                    placeTick = f.tick;
+                }
+            } else if (!using) {
+                out.add(new ServerboundUseItemPacket(InteractionHand.MAIN_HAND, ++placeSeq, body.yaw, body.pitch));
+                using = true;
+            }
+        } else if (using) {
+            out.add(new ServerboundPlayerActionPacket(ServerboundPlayerActionPacket.Action.RELEASE_USE_ITEM, BlockPos.ZERO, Direction.DOWN));
+            using = false;
+        }
+    }
+
+    private void breakBlock(Level level, BlockHitResult hit) {
+        BlockPos pos = hit.getBlockPos();
+        BlockState st = level.getBlockState(pos);
+        if (st.isAir() || st.getDestroySpeed(level, pos) < 0.0f) {
+            abortDig(level);
+            return;
+        }
+        if (digDelay > 0) {
+            digDelay--;
+            out.add(SquadCompat.SWING);
+            return;
+        }
+        float speed = Tools.progress(sb, body, sb.heldItem(), st, level, pos);
+        if (dig == null || !dig.equals(pos)) {
+            abortDig(level);
+            out.add(new ServerboundPlayerActionPacket(ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK, pos, hit.getDirection(), ++predict));
+            out.add(SquadCompat.SWING);
+            if (speed >= 1.0f) {
+                digDelay = 5;
+                return;
+            }
+            dig = pos.immutable();
+            digFace = hit.getDirection();
+            digProgress = 0.0f;
+        } else {
+            digProgress += speed;
+            out.add(SquadCompat.SWING);
+        }
+        if (digProgress >= 1.0f) {
+            out.add(new ServerboundPlayerActionPacket(ServerboundPlayerActionPacket.Action.STOP_DESTROY_BLOCK, dig, digFace, ++predict));
+            dig = null;
+            digProgress = 0.0f;
+            digDelay = 5;
         }
     }
 

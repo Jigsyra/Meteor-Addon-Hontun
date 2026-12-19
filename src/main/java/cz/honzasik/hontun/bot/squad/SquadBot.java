@@ -103,6 +103,8 @@ final class SquadBot implements BotObserver, BotMovement, AuthHost {
     volatile boolean dead;
     volatile boolean flying;
     volatile int held;
+    final Manual manual = new Manual();
+    final AtomicReferenceArray<ItemStack> inv = new AtomicReferenceArray<>(46);
     volatile Attrs attrs = Attrs.DEFAULT;
     volatile int jumpBoost = -1;
     volatile int levitation = -1;
@@ -143,6 +145,7 @@ final class SquadBot implements BotObserver, BotMovement, AuthHost {
         this.name = bot.name();
         this.pilot = new Pilot(this);
         for (int i = 0; i < 9; i++) hotbar.set(i, ItemStack.EMPTY);
+        for (int i = 0; i < 46; i++) inv.set(i, ItemStack.EMPTY);
     }
 
     boolean controlling() {
@@ -163,6 +166,11 @@ final class SquadBot implements BotObserver, BotMovement, AuthHost {
 
     ItemStack heldItem() {
         return slotItem(held);
+    }
+
+    ItemStack offhandItem() {
+        ItemStack s = inv.get(45);
+        return s == null ? ItemStack.EMPTY : s;
     }
 
     ItemStack slotItem(int i) {
@@ -244,10 +252,12 @@ final class SquadBot implements BotObserver, BotMovement, AuthHost {
             }
             case ClientboundSetPlayerInventoryPacket p -> {
                 if (p.slot() >= 0 && p.slot() < 9) hotbar.set(p.slot(), p.contents());
+                if (p.slot() == 40) inv.set(45, p.contents());
             }
             case ClientboundContainerSetContentPacket p -> {
                 if (p.containerId() == 0) {
                     List<ItemStack> items = p.items();
+                    for (int i = 0; i < 46 && i < items.size(); i++) inv.set(i, items.get(i));
                     for (int i = 0; i < 9; i++) {
                         int idx = 36 + i;
                         if (idx < items.size()) hotbar.set(i, items.get(idx));
@@ -256,6 +266,7 @@ final class SquadBot implements BotObserver, BotMovement, AuthHost {
             }
             case ClientboundContainerSetSlotPacket p -> {
                 int s = p.getSlot();
+                if (p.getContainerId() == 0 && s >= 0 && s < 46) inv.set(s, p.getItem());
                 if (p.getContainerId() == 0 && s >= 36 && s < 45) hotbar.set(s - 36, p.getItem());
             }
             case ClientboundSetHeldSlotPacket p -> {
