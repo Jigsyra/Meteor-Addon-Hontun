@@ -631,12 +631,7 @@ public final class BotSettingsScreen extends HontunScreen {
     private void bots(Doc d, int w) {
         squadVersion = Squad.version();
         head(d, w);
-        List<Squad.View> list = Squad.members();
-        Set<Integer> ids = new HashSet<>();
-        for (Squad.View v : list) ids.add(v.id());
-        picked.retainAll(ids);
-        squad(d, w, list);
-        compose(d, w, list);
+        joinRows(d, w);
         behavior(d, w);
     }
 
@@ -644,19 +639,26 @@ public final class BotSettingsScreen extends HontunScreen {
         consoleSeen = Squad.consoleVersion();
         squadVersion = Squad.version();
         head(d, w);
+        List<Squad.View> list = Squad.members();
+        Set<Integer> ids = new HashSet<>();
+        for (Squad.View v : list) ids.add(v.id());
+        picked.retainAll(ids);
+        squad(d, w, list);
+        compose(d, w, list);
         console(d, w, Math.max(10, Math.min(60, (vh - 80 - consoleChrome()) / STEP_H)));
     }
 
-    private void squad(Doc d, int w, List<Squad.View> list) {
+    private void joinRows(Doc d, int w) {
         BotSettings s = bs();
         Doc.Line join = joinRow(d, w, s.joinCount, Squad.blocked());
         Doc.Line delay = sliderRow(d, w, "Join delay", s.joinDelay.get() <= 4000 ? "At 4 s or less, many servers throttle bots" : "Pause before the next bot joins",
                 s.joinDelay, 0, 30000, 200, BotSettings::delayText);
         ServerPages.edge(d, join, delay);
         if (joinError != null && Util.getMillis() - joinErrorAt < JOIN_ERROR_MS) warn(d, joinError);
+    }
 
+    private void squad(Doc d, int w, List<Squad.View> list) {
         int pending = Squad.pending();
-        d.add(new Doc.Gap(ServerPages.t6(14, 16, 14, 16, 14, 12)));
         Doc.Line h = ServerPages.head("Squad");
         int lx = w, linkGap = ServerPages.t6(10, 12, 12, 12, 12, 16);
         if (!list.isEmpty() || pending > 0) {

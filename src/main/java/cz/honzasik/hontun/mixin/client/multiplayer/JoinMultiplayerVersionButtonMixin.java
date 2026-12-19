@@ -2,7 +2,6 @@ package cz.honzasik.hontun.mixin.client.multiplayer;
 
 import cz.honzasik.hontun.gui.screen.HontunAccountsScreen;
 import cz.honzasik.hontun.gui.widget.HontunSessionHeader;
-import cz.honzasik.hontun.utils.HontunTheme;
 import cz.honzasik.hontun.gui.screen.HontunProxiesScreen;
 import cz.honzasik.hontun.gui.screen.HontunVersionScreen;
 import cz.honzasik.hontun.utils.VfpBridge;
@@ -131,7 +130,7 @@ public abstract class JoinMultiplayerVersionButtonMixin {
             hontun$header.setX(8);
             hontun$header.setY(6);
             hontun$header.setWidth(Math.max(26, avail));
-            hontun$header.visible = HontunTheme.restyleEnabled() && avail >= 60;
+            hontun$header.visible = avail >= 60;
         }
     }
 
