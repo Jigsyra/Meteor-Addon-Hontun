@@ -27,6 +27,7 @@ public enum HontunBuiltinIcons {
     CUBE,
     EDIT,
     EYE,
+    FLAG,
     GRID,
     HONTUN,
     IMPORT,
@@ -69,6 +70,8 @@ public enum HontunBuiltinIcons {
         HontunIcons.registerTabIcon(MacrosTab.class, MOUSE.texture());
         HontunIcons.registerTabIcon(ProfilesTab.class, PERSON.texture());
 
+        registerByName("meteordevelopment.meteorclient.gui.tabs.builtin.WaypointsTab", FLAG);
+
         try {
             Class<? extends Tab> pathManagerClass = Class
                     .forName("meteordevelopment.meteorclient.gui.tabs.builtin.PathManagerTab")
@@ -76,6 +79,12 @@ public enum HontunBuiltinIcons {
 
             HontunIcons.registerTabIcon(pathManagerClass, MOVEMENT.texture());
         } catch (ClassNotFoundException ignored) { }
+    }
+
+    private static void registerByName(String className, HontunBuiltinIcons icon) {
+        try {
+            HontunIcons.registerTabIcon(Class.forName(className).asSubclass(Tab.class), icon.texture());
+        } catch (ClassNotFoundException | ClassCastException ignored) { }
     }
 
     public void initIcon() {

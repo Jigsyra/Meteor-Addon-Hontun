@@ -72,9 +72,7 @@ public abstract class ServerCardMixin {
 
         HontunServerCard.selection(g, self, selected);
 
-        if (!HontunTheme.restyleEnabled()) return;
-
-        if (hovered) {
+        if (hovered && HontunTheme.restyleEnabled()) {
             HontunServerCard.arrows(g, self.getContentX(), self.getContentY(),
                     hontun$index(), hontun$serverCount(), mouseX, mouseY);
         }

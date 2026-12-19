@@ -6,8 +6,12 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Random;
+import java.util.Set;
 
 public final class BotNames {
     private static final SecureRandom RANDOM = new SecureRandom();
@@ -55,6 +59,26 @@ public final class BotNames {
             if (valid(s)) return s;
         }
         return "Scout" + (1000 + random.nextInt(9000));
+    }
+
+    public static List<String> generate(int count) {
+        List<String> out = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        List<String> pool = new ArrayList<>(names());
+        Collections.shuffle(pool, RANDOM);
+        for (String s : pool) {
+            if (out.size() >= count) break;
+            if (seen.add(s.toLowerCase(Locale.ROOT))) out.add(s);
+        }
+        for (int tries = 0; out.size() < count && tries < count * 20 + 100; tries++) {
+            String s = random();
+            if (seen.add(s.toLowerCase(Locale.ROOT))) out.add(s);
+        }
+        for (int i = 1000; out.size() < count; i++) {
+            String s = "Scout" + i;
+            if (seen.add(s.toLowerCase(Locale.ROOT))) out.add(s);
+        }
+        return out;
     }
 
     public static List<String> names() {

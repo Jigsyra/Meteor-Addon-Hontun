@@ -25,13 +25,13 @@ import java.util.Map;
 import java.util.concurrent.RejectedExecutionException;
 
 public final class BotPasswords {
-    public static final int SQUAD_SLOTS = 32;
+    public static final int SQUAD_SLOTS = 1000;
     private static final Logger LOG = LogUtils.getLogger();
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
     private static final BotPasswords INSTANCE = new BotPasswords();
     private static final int SERVER_CAP = 2048;
     private static final int ACCOUNT_CAP = SQUAD_SLOTS * 2;
-    private static final long MAX_FILE = 4L << 20;
+    private static final long MAX_FILE = 32L << 20;
     private static final int NAME_GEN = 2;
     private static final int NAME_TRIES = 128;
     private static final String LOWER = "abcdefghijkmnopqrstuvwxyz";
@@ -254,6 +254,8 @@ public final class BotPasswords {
     }
 
     private static String freshSquadName(Server s, int slot) {
+        String made = GeneratedNames.take(n -> !squadClash(s, n, slot));
+        if (made != null) return made;
         for (int i = 0; i < NAME_TRIES; i++) {
             String n = BotNames.random();
             if (BotNames.valid(n) && !squadClash(s, n, slot)) return n;

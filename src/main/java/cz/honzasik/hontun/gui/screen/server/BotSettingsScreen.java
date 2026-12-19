@@ -5,6 +5,9 @@ import cz.honzasik.hontun.bot.BotNames;
 import cz.honzasik.hontun.bot.BotProxy;
 import cz.honzasik.hontun.bot.BotProxyFile;
 import cz.honzasik.hontun.bot.BotSettings;
+import cz.honzasik.hontun.bot.GeneratedNames;
+import net.minecraft.client.resources.DefaultPlayerSkin;
+import net.minecraft.core.UUIDUtil;
 import cz.honzasik.hontun.bot.squad.Squad;
 import cz.honzasik.hontun.gui.screen.HontunScreen;
 import cz.honzasik.hontun.gui.widget.HontunCards;
@@ -47,7 +50,8 @@ public final class BotSettingsScreen extends HontunScreen {
         CONNECTION("Connection", "How the bot reaches the server", Paint.CONNECTION),
         SERVER("On the server", "What the bot does once it is in", Paint.WORLD),
         SCANS("Active scans", "Extra checks after the bot reaches the final world", Paint.SEARCH),
-        BOTS("Bots", "Extra bots on the server you are on", Paint.CUBE);
+        BOTS("Bots", "Extra bots on the server you are on", Paint.CUBE),
+        CONSOLE("Console", "Joins, kicks and messages from your bots", Paint.FILE);
 
         final String label, sub;
         final int icon;
@@ -71,8 +75,9 @@ public final class BotSettingsScreen extends HontunScreen {
     private static final int CARD_H = 36, LOGO = 32, JOIN_ERROR_MS = 8000;
     private static final IntPredicate NAME_CHAR = cp -> cp < 0x10000 && BotNames.isAllowedChar((char) cp);
     private static final IntPredicate PLAYER_CHAR = cp -> cp < 0x10000 && Squad.playerNameChar(cp);
+    private static final IntPredicate DIGIT = cp -> cp >= '0' && cp <= '9';
     private static final IntPredicate CHAT_CHAR = cp -> cp >= 32 && cp != 127 && cp != 167;
-    private static final int STEP_H = 12, WIDE = 620, COL_GAP = 16;
+    private static final int STEP_H = 12;
     private static final DateTimeFormatter CLOCK = DateTimeFormatter.ofPattern("HH:mm:ss", Locale.ROOT);
 
     Section section;
@@ -96,6 +101,8 @@ public final class BotSettingsScreen extends HontunScreen {
     private FieldSpec liveSpec;
     private final Set<Integer> picked = new TreeSet<>();
     private String draft = "";
+    private String nameNote;
+    private long nameNoteAt;
     private String sendNote;
     private boolean sendBad;
     private long sendNoteAt;
@@ -210,6 +217,7 @@ public final class BotSettingsScreen extends HontunScreen {
                 case SERVER -> server(d, w);
                 case SCANS -> scans(d, w);
                 case BOTS -> bots(d, w);
+                case CONSOLE -> consolePage(d, w);
             }
         } catch (Throwable t) {
             d = new Doc();
@@ -390,6 +398,58 @@ public final class BotSettingsScreen extends HontunScreen {
         } else {
             info(d, "Use this for online-mode servers. The bot cannot join while you are connected yourself.");
         }
+        generator(d, w);
+    }
+
+    private void generator(Doc d, int w) {
+        BotSettings s = bs();
+        List<String> ready = GeneratedNames.list();
+        subHead(d, "Name generator", ready.isEmpty() ? null : ServerPages.plural(ready.size(), "name", "names") + " ready", w);
+        d.add(new Doc.Gap(ServerPages.t6(6, 6, 5, 6, 5, 4)));
+        Component[] o = opts("Generate");
+        int bw = choiceW(o), fw = Math.min(90, w / 4), gap = ServerPages.t6(8, 8, 8, 6, 6, 12);
+        Doc.Line first = row("Generate names", "How many random names to make, 1 to " + GeneratedNames.MAX, fw + gap + bw, w);
+        first.choice(w - bw, "generate-names", o, -1, false, i -> generateNames());
+        d.add(first);
+        d.fields.add(new Doc.Field("name-count", first, w - bw - gap - fw, fw, fieldH()));
+        specs.put("name-count", new FieldSpec(() -> String.valueOf(s.nameCount.get()), v -> s.nameCount.set(clampCount(v, s.nameCount.get())),
+                DIGIT, 4, false, false, "1 to " + GeneratedNames.MAX, -1, false));
+        Doc.Line last = first;
+        if (!ready.isEmpty()) {
+            int copyW = Paint.w(Paint.c("Copy")), clearW = Paint.w(Paint.c("Clear")), lg = ServerPages.t6(10, 12, 12, 12, 12, 16);
+            int shown = Math.min(3, ready.size());
+            String peek = String.join(", ", ready.subList(0, shown)) + (ready.size() > shown ? " and " + (ready.size() - shown) + " more" : "");
+            last = row("Ready names", peek, copyW + lg + clearW, w);
+            last.link(w - copyW - lg - clearW, "Copy", this::copyNames);
+            last.link(w - clearW, "Clear", this::clearNames);
+            d.add(last);
+        }
+        ServerPages.edge(d, first, last);
+        if (nameNote != null && Util.getMillis() - nameNoteAt < JOIN_ERROR_MS) info(d, nameNote);
+        info(d, "Squad bots take these names first, one for each new bot. Names a server already gave to a bot stay as they are.");
+    }
+
+    private void generateNames() {
+        click();
+        int n = GeneratedNames.generate(bs().nameCount.get());
+        nameNote = "Made " + ServerPages.plural(n, "name", "names") + ".";
+        nameNoteAt = Util.getMillis();
+        rebuild();
+    }
+
+    private void copyNames() {
+        click();
+        minecraft.keyboardHandler.setClipboard(String.join("\n", GeneratedNames.list()));
+        nameNote = "Copied " + ServerPages.plural(GeneratedNames.size(), "name", "names") + ".";
+        nameNoteAt = Util.getMillis();
+        rebuild();
+    }
+
+    private void clearNames() {
+        click();
+        GeneratedNames.clear();
+        nameNote = null;
+        rebuild();
     }
 
     private String proxyDetail(BotProxy p) {
@@ -570,31 +630,21 @@ public final class BotSettingsScreen extends HontunScreen {
 
     private void bots(Doc d, int w) {
         squadVersion = Squad.version();
-        consoleSeen = Squad.consoleVersion();
         head(d, w);
         List<Squad.View> list = Squad.members();
         Set<Integer> ids = new HashSet<>();
         for (Squad.View v : list) ids.add(v.id());
         picked.retainAll(ids);
-        if (w < WIDE) {
-            squad(d, w, list);
-            compose(d, w, list);
-            console(d, w, 8);
-            behavior(d, w);
-            return;
-        }
-        int lcw = Math.max(360, (w - COL_GAP) * 11 / 20), rx = lcw + COL_GAP;
-        Doc l = new Doc(), r = new Doc();
-        squad(l, lcw, list);
-        compose(l, lcw, list);
-        behavior(l, lcw);
-        l.layout(lcw, COL_GAP);
-        console(r, w - rx, Math.max(10, Math.min(30, (l.height - consoleChrome()) / STEP_H)));
-        d.left.addAll(l.full);
-        d.right.addAll(r.full);
-        d.fields.addAll(l.fields);
-        d.lw = lcw;
-        d.rx = rx;
+        squad(d, w, list);
+        compose(d, w, list);
+        behavior(d, w);
+    }
+
+    private void consolePage(Doc d, int w) {
+        consoleSeen = Squad.consoleVersion();
+        squadVersion = Squad.version();
+        head(d, w);
+        console(d, w, Math.max(10, Math.min(60, (vh - 80 - consoleChrome()) / STEP_H)));
     }
 
     private void squad(Doc d, int w, List<Squad.View> list) {
@@ -781,10 +831,9 @@ public final class BotSettingsScreen extends HontunScreen {
     }
 
     private void openBotLog(int id) {
-        consoleBot = consoleBot == id ? 0 : id;
+        consoleBot = id;
         consoleAll = false;
-        click();
-        rebuild();
+        setSection(Section.CONSOLE);
     }
 
     private void showAllBots() {
@@ -884,6 +933,14 @@ public final class BotSettingsScreen extends HontunScreen {
         targetErrorAt = Util.getMillis();
     }
 
+    private static int clampCount(String v, int fallback) {
+        try {
+            return Math.max(1, Math.min(GeneratedNames.MAX, Integer.parseInt(v.strip())));
+        } catch (RuntimeException e) {
+            return fallback;
+        }
+    }
+
     private int nameW() {
         return Math.min(150, vw / 3);
     }
@@ -905,9 +962,11 @@ public final class BotSettingsScreen extends HontunScreen {
         int bw = choiceW(o), sw = sliderW(w), gap = ServerPages.t6(8, 8, 8, 6, 6, 12);
         boolean off = blocked != null;
         Doc.Line l = row("Join bots", off ? ServerPages.or(blocked, "Bots cannot join right now") : "How many join at a time", sw + gap + bw, w);
-        slider(l, w - bw - gap - sw, sw, count, 1, 32, 1, "bot", "bots");
         l.choice(w - bw, "join", o, -1, off, i -> joinBots());
         d.add(l);
+        d.fields.add(new Doc.Field("join-count", l, w - bw - gap - sw, sw, fieldH()));
+        specs.put("join-count", new FieldSpec(() -> String.valueOf(count.get()), v -> count.set(clampCount(v, 1)), DIGIT, 4, false, off,
+                "1 to " + GeneratedNames.MAX, -1, false));
         return l;
     }
 
@@ -922,9 +981,10 @@ public final class BotSettingsScreen extends HontunScreen {
         boolean afk = v.afk();
         Doc.Line l = new Doc.Line(rowH());
         l.check(0, "pick:" + bot, picked.contains(bot), false, () -> togglePick(bot));
-        Doc.Span id = new Doc.Span(sx, Paint.c("#" + bot), Paint.dim(), Doc.TEXT).dy(labelDy());
+        l.face(sx, DefaultPlayerSkin.get(UUIDUtil.createOfflinePlayerUUID(v.name())));
+        Doc.Span id = new Doc.Span(sx + 12, Paint.c("#" + bot), Paint.dim(), Doc.TEXT).dy(labelDy());
         l.add(id);
-        int nx = sx + id.width() + 4;
+        int nx = sx + 12 + id.width() + 4;
         l.add(new Doc.Span(nx, Paint.c(v.name()), v.ready() ? Paint.text() : Paint.dim(), Doc.TEXT).max(Math.max(20, gx - 14 - nx)).dy(labelDy()));
         String status = v.status();
         if (status != null && !status.isBlank()) l.add(new Doc.Span(sx, Paint.sm(status), Paint.dim(), Doc.TEXT).max(lw).dy(descDy()));
@@ -1257,7 +1317,7 @@ public final class BotSettingsScreen extends HontunScreen {
     private void drawHeader(GuiGraphicsExtractor g) {
         BotSettings s = bs();
         int x = hx, y = cardY + ServerPages.t6(4, 4, 4, 2, 2, 4);
-        boolean squad = section == Section.BOTS;
+        boolean squad = section == Section.BOTS || section == Section.CONSOLE;
         String head = squad ? "Squad bots" : "Scout bot";
         Component title = HontunTheme.smog() ? Paint.lg(head) : Paint.c(head);
         Paint.text(g, title, x, y, Paint.text());
@@ -1410,7 +1470,8 @@ public final class BotSettingsScreen extends HontunScreen {
         super.tick();
         commitLive(false);
         if (dragKey != null) return;
-        if (section == Section.BOTS && (Squad.version() != squadVersion || Squad.consoleVersion() != consoleSeen)) rebuild();
+        if (section == Section.BOTS && Squad.version() != squadVersion) rebuild();
+        else if (section == Section.CONSOLE && (Squad.version() != squadVersion || Squad.consoleVersion() != consoleSeen)) rebuild();
         else if (Util.getMillis() - builtAt > 1000) rebuild();
     }
 

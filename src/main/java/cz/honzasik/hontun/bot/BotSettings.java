@@ -153,6 +153,14 @@ public final class BotSettings {
         .onChanged(v -> changed())
         .build());
 
+    public final Setting<Integer> nameCount = sgAccount.add(new IntSetting.Builder()
+        .name("name-count")
+        .description("How many names the name generator makes.")
+        .defaultValue(10)
+        .range(1, 1000)
+        .sliderRange(1, 1000)
+        .build());
+
     public final Setting<NameMode> nameMode = sgAccount.add(new EnumSetting.Builder<NameMode>()
         .name("name")
         .description("A random name that looks like a real player, kept per server, or your own name.")
@@ -322,8 +330,8 @@ public final class BotSettings {
         .name("join-count")
         .description("How many bots join the server you are on.")
         .defaultValue(1)
-        .range(1, 32)
-        .sliderRange(1, 32)
+        .range(1, 1000)
+        .sliderRange(1, 1000)
         .onChanged(v -> changed())
         .build());
 

@@ -1,9 +1,11 @@
 package cz.honzasik.hontun.gui.theme.style.vanilla;
 
 import cz.honzasik.hontun.Hontun;
+import cz.honzasik.hontun.gui.api.animation.Easing;
 import cz.honzasik.hontun.gui.api.text.RichText;
 import cz.honzasik.hontun.gui.api.text.RichTextSegment;
 import cz.honzasik.hontun.gui.render.pixel.PixelCanvas;
+import cz.honzasik.hontun.gui.render.pixel.PixelGlyph;
 import cz.honzasik.hontun.gui.theme.HontunGuiTheme;
 import cz.honzasik.hontun.gui.theme.HontunLightPalette;
 import cz.honzasik.hontun.gui.theme.HontunSettingsWidgetFactory;
@@ -14,11 +16,13 @@ import cz.honzasik.hontun.gui.theme.style.Backdrop;
 import cz.honzasik.hontun.gui.theme.style.ChipKind;
 import cz.honzasik.hontun.gui.theme.style.ClickStyle;
 import cz.honzasik.hontun.gui.theme.style.FontChoice;
+import cz.honzasik.hontun.gui.theme.style.FooterKind;
 import cz.honzasik.hontun.gui.theme.style.Knob;
 import cz.honzasik.hontun.gui.theme.style.Metrics;
 import cz.honzasik.hontun.gui.theme.style.Pipeline;
 import cz.honzasik.hontun.gui.theme.style.StylePalette;
 import cz.honzasik.hontun.gui.theme.style.WindowKind;
+import cz.honzasik.hontun.gui.theme.style.hvanilla.HVanillaGlyphs;
 import cz.honzasik.hontun.gui.theme.widgets.WHontunHorizontalSeparator;
 import cz.honzasik.hontun.gui.theme.widgets.WHontunLabel;
 import cz.honzasik.hontun.gui.theme.widgets.WHontunModule;
@@ -58,6 +62,7 @@ import meteordevelopment.meteorclient.gui.utils.Cell;
 import meteordevelopment.meteorclient.gui.widgets.WLabel;
 import meteordevelopment.meteorclient.gui.widgets.WWidget;
 import meteordevelopment.meteorclient.gui.widgets.containers.WContainer;
+import meteordevelopment.meteorclient.gui.widgets.containers.WVerticalList;
 import meteordevelopment.meteorclient.gui.widgets.containers.WView;
 import meteordevelopment.meteorclient.systems.modules.Category;
 import meteordevelopment.meteorclient.systems.modules.Module;
@@ -138,6 +143,7 @@ public class VanillaClickStyle extends ClickStyle {
 
     private final Map<WHontunTextBox, long[]> carets = new WeakHashMap<>();
     private final Set<WHontunLabel> faceLabels = Collections.newSetFromMap(new WeakHashMap<>());
+    private final Set<WHontunWindow> clipped = Collections.newSetFromMap(new WeakHashMap<>());
     private final Map<Category, ItemStack> stacks = new HashMap<>();
     private final Color scratch = new Color(255, 255, 255, 255);
 
@@ -217,7 +223,7 @@ public class VanillaClickStyle extends ClickStyle {
 
     @Override
     public boolean uses(Knob knob) {
-        return knob == Knob.CATEGORY_ICONS;
+        return knob == Knob.CATEGORY_ICONS || knob == Knob.ANIMATION || knob == Knob.TAB_ICONS;
     }
 
     @Override
@@ -259,7 +265,31 @@ public class VanillaClickStyle extends ClickStyle {
 
     @Override
     public AnimSpec anim(AnimRole role) {
-        return AnimSpec.NONE;
+        return switch (role) {
+            case WINDOW_EXPAND, SECTION_EXPAND -> {
+                int ms = (int) Math.round(Math.min(theme().guiAnimationDuration() * 0.4, 120));
+                yield AnimSpec.of(Easing.LINEAR, ms, ms);
+            }
+            default -> AnimSpec.NONE;
+        };
+    }
+
+    @Override
+    public boolean typeToFind() {
+        return true;
+    }
+
+    @Override
+    public WWidget footer(HontunGuiTheme t, FooterKind kind) {
+        if (kind != FooterKind.MODULES && kind != FooterKind.TAB) return null;
+
+        WVanillaStatus status = new WVanillaStatus(kind);
+        status.theme = t;
+        status.color = helpTextColor(t);
+
+        WVerticalList list = t.verticalList();
+        list.add(status).pad(4);
+        return list;
     }
 
     @Override
@@ -423,8 +453,9 @@ public class VanillaClickStyle extends ClickStyle {
             count++;
         }
 
-        double each = Math.max(60 * p, widest + 16 * p);
-        if (each * count > Utils.getWindowWidth() - 28 * p) each = t.textWidth(b.text()) + 16 * p;
+        double iconPad = t.tabIcons.get() ? 11 * p : 0;
+        double each = Math.max(60 * p, widest + 16 * p + iconPad);
+        if (each * count > Utils.getWindowWidth() - 28 * p) each = t.textWidth(b.text()) + 16 * p + (b.hasIcon() ? 11 * p : 0);
 
         out[0] = each;
         out[1] = 24 * p;
@@ -538,8 +569,14 @@ public class VanillaClickStyle extends ClickStyle {
         int x = snap(w.x), y = snap(w.y);
         int width = snap(w.x + w.width) - x;
         int header = snap(w.y + w.headerWidget().height) - y;
-        boolean expanded = w.isExpanded();
-        int height = expanded ? snap(w.y + w.height) - y : header;
+        boolean animating = w.expandAnimating();
+        boolean expanded = w.isExpanded() || animating;
+        int full = snap(w.y + w.height) - y;
+        int height = !expanded ? header : full;
+        if (animating) {
+            double body = Math.max(0, full - header) * Math.clamp(w.expandProgress(), 0.0, 1.0);
+            height = header + Math.floorDiv((int) Math.floor(body), 4 * p) * 4 * p;
+        }
 
         int tint = WHITE;
         int top = y + header;
@@ -555,6 +592,11 @@ public class VanillaClickStyle extends ClickStyle {
         }
 
         if (w.isDialog() && expanded) prepareDialog(w, t);
+
+        if (animating) {
+            PixelCanvas.pushClip(x, y, width, height);
+            clipped.add(w);
+        }
     }
 
     @Override
@@ -581,6 +623,7 @@ public class VanillaClickStyle extends ClickStyle {
 
     @Override
     public void paintWindowFront(WHontunWindow w, GuiRenderer renderer, double mouseX, double mouseY) {
+        if (clipped.remove(w)) PixelCanvas.popClip();
         if (!w.isDialog() || !w.isExpanded()) return;
 
         int ink = faceText(w.theme());
@@ -695,15 +738,27 @@ public class VanillaClickStyle extends ClickStyle {
 
         PixelCanvas.sprite(sprite, x, y, w / p, h / p);
 
+        PixelGlyph glyph = b.hasIcon() ? HVanillaGlyphs.forTexture(b.icon()) : null;
+        int iw = glyph != null ? 11 * p : 0;
         int tw = PixelCanvas.width(b.text());
+        int cw = tw + iw;
 
         if (selected) {
             PixelCanvas.menuBackground(Screen.MENU_BACKGROUND, x + 2 * p, y + 2 * p, w / p - 4, h / p - 2);
-            int uw = Math.min(tw, w - 4 * p);
+            int uw = Math.min(cw, w - 4 * p);
             PixelCanvas.fill(x + center(w, uw, p), y + h - 2 * p, uw, p, WHITE);
         }
 
-        PixelCanvas.text(b.text(), x + center(w, tw, p), y + (selected ? 8 : 10) * p, WHITE, true);
+        int cx = x + center(w, cw, p);
+        int ty = y + (selected ? 8 : 10) * p;
+
+        if (glyph != null) {
+            int gx = cx + Math.max(0, (8 - PixelCanvas.glyphWidth(glyph)) / 2) * p;
+            int gy = ty + Math.max(0, (8 - PixelCanvas.glyphHeight(glyph)) / 2) * p;
+            PixelCanvas.glyph(glyph, gx, gy, p, WHITE, true);
+        }
+
+        PixelCanvas.text(b.text(), cx + iw, ty, WHITE, true);
     }
 
     @Override
