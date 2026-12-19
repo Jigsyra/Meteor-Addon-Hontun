@@ -23,7 +23,6 @@
     "client.hotbar.HotbarStyleMixin",
     "client.hud.TabListToggleMixin",
     "client.squad.PlayerTabOverlayBotMixin",
-    "client.squad.PovLocalPlayerMixin",
     "client.copy.PlayerTabOverlayAccessor",
     "client.copy.DisplayInvoker",
     "client.copy.TextDisplayInvoker",
