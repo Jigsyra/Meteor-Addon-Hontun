@@ -31,6 +31,6 @@ public final class ClickStyles {
 
     public static ClickStyle of(HontunTheme.UiMode mode) {
         ClickStyle style = mode == null ? null : STYLES.get(mode);
-        return style != null ? style : STYLES.get(HontunTheme.UiMode.Modern2);
+        return style != null ? style : STYLES.get(HontunTheme.UiMode.Vanilla);
     }
 }

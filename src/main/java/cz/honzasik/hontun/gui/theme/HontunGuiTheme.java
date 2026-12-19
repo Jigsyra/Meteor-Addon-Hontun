@@ -98,8 +98,8 @@ public class HontunGuiTheme extends GuiTheme {
     private final Map<HontunColor, Color> colorCache;
     private final StylePalette palette = new StylePalette();
 
-    private volatile HontunTheme.UiMode activeUiMode = HontunTheme.UiMode.Modern2;
-    private volatile HontunTheme.UiMode activeClickGui = HontunTheme.UiMode.Modern2;
+    private volatile HontunTheme.UiMode activeUiMode = HontunTheme.UiMode.Vanilla;
+    private volatile HontunTheme.UiMode activeClickGui = HontunTheme.UiMode.Vanilla;
 
     private RichTextRenderer textRenderer;
     private RichTextRenderer smogTextRenderer;
@@ -118,7 +118,7 @@ public class HontunGuiTheme extends GuiTheme {
     public final Setting<HontunTheme.UiMode> uiMode = sgGeneral.add(new EnumSetting.Builder<HontunTheme.UiMode>()
             .name("ui-mode")
             .description("Look of the whole addon (ClickGUI + MC menus/buttons/hotbar/containers). Vanilla = no restyle. HVanilla = classic Minecraft shapes. Modern1 = flat and rounded. Modern2 = chamfered corners with an accent glow (default). SmogClient = rounded black and white SmogClientPro look with the SF font. Terminal = square black console look with a forced monospace font; palette-color still works and tints the text, borders and caret. Also sets click-gui to the matching style.")
-            .defaultValue(HontunTheme.UiMode.Modern2)
+            .defaultValue(HontunTheme.UiMode.Vanilla)
             .onChanged(this::onUiModeChanged)
             .build()
     );
@@ -126,7 +126,7 @@ public class HontunGuiTheme extends GuiTheme {
     public final Setting<HontunTheme.UiMode> clickGui = sgGeneral.add(new EnumSetting.Builder<HontunTheme.UiMode>()
             .name("click-gui")
             .description("Look of the Meteor ClickGUI only. Changing ui-mode switches this to the matching style; you can pick any other style afterwards. Vanilla and HVanilla always use the Minecraft font, SmogClient always uses the SF font, Terminal always uses its monospace font. Vanilla and HVanilla snap scale to half steps and ignore palette-color (Vanilla) or custom font (Vanilla, HVanilla). SmogClient maps BACK easings to QUART_OUT. Low window-opacity triggers readability floors.")
-            .defaultValue(HontunTheme.UiMode.Modern2)
+            .defaultValue(HontunTheme.UiMode.Vanilla)
             .onChanged(this::onClickGuiChanged)
             .build()
     );
@@ -599,6 +599,8 @@ public class HontunGuiTheme extends GuiTheme {
                 if (mode.name().equals(value)) clickGui.set(mode);
             }
         });
+        uiMode.set(HontunTheme.UiMode.Vanilla);
+        clickGui.set(HontunTheme.UiMode.Vanilla);
         applyRain();
         return this;
     }
@@ -731,7 +733,9 @@ public class HontunGuiTheme extends GuiTheme {
     @SuppressWarnings("unchecked")
     public <T extends Enum<?>> WDropdown<T> dropdown(String title, T value) {
         Class<?> klass = value.getDeclaringClass();
-        T[] values = (T[]) klass.getEnumConstants();
+        T[] values = value instanceof HontunTheme.UiMode
+                ? (T[]) new HontunTheme.UiMode[] { HontunTheme.UiMode.Vanilla }
+                : (T[]) klass.getEnumConstants();
         return dropdown(title, values, value);
     }
 

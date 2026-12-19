@@ -22,7 +22,7 @@ public final class HontunTheme {
     private static final Ramp TERMINAL_RAMP = new Ramp(0x000000, 0x030304, 0x060608, 0x0A0A0D, 0x101014, 0x16161B,
             0x232329, 0x33333B, 0x47474F, 0xD6DAE0, 0xA6AAB0, 0x6A6E74);
 
-    private static volatile UiMode mode = UiMode.Modern2;
+    private static volatile UiMode mode = UiMode.Vanilla;
 
     public static final int SMOG_ACCENT    = 0xE6E9EC;
     public static final int SMOG_ACCENT_HI = 0xFFFFFF;
