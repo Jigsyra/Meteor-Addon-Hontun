@@ -1,9 +1,5 @@
 package cz.honzasik.hontun.gui.theme.style;
 
-import cz.honzasik.hontun.gui.theme.style.chamfer.ChamferClickStyle;
-import cz.honzasik.hontun.gui.theme.style.flat.FlatClickStyle;
-import cz.honzasik.hontun.gui.theme.style.hvanilla.HVanillaClickStyle;
-import cz.honzasik.hontun.gui.theme.style.smog.SmogClickStyle;
 import cz.honzasik.hontun.gui.theme.style.terminal.TerminalClickStyle;
 import cz.honzasik.hontun.gui.theme.style.vanilla.VanillaClickStyle;
 import cz.honzasik.hontun.utils.HontunTheme;
@@ -16,10 +12,6 @@ public final class ClickStyles {
 
     static {
         register(new VanillaClickStyle());
-        register(new HVanillaClickStyle());
-        register(new FlatClickStyle());
-        register(new ChamferClickStyle());
-        register(new SmogClickStyle());
         register(new TerminalClickStyle());
     }
 
